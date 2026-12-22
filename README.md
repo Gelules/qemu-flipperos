@@ -47,7 +47,7 @@ one command prepares it.
   Only the Arch Linux setup has been tested; the other lines give the usual
   package names.
 - **Disk space**: about 10 GB for one build. The download (2 GB) is deleted
-  once decompressed; the raw image is 6 GiB but stored sparse (about 3.2 GB);
+  once decompressed; the raw image is 6 GiB but stored sparse (about 3.5 GB);
   the VM disk then grows with what the guest writes.
 - **RAM**: the guest gets 4 GB by default (`MEMORY`); 2 GB also works.
 - **sudo, once per build**: the scripts mount the root partition of the image
@@ -119,27 +119,20 @@ deleted, even if the listing still shows them for a while.
 ### Build IDs
 
 A build ID is the Buildbot build number, optionally followed by a label:
-`2407`, `2410-test-falcon`. Numbers missing from the list are builds that
-failed or were cancelled.
+`2530`, `2518-y-smirnov-force-build-for-profile-rename-test-2`. Numbers
+missing from the list are builds that failed or were cancelled.
 
-- **No label**: a regular build, made from the default branch of every
-  source repository.
-- **With a label**: usually a test build. As seen in the Buildbot data, the
-  label is one of:
-  - the name of a branch that is not the default one, for example
-    `2410-test-falcon` (U-Boot branch `test-falcon`);
-  - a pull request, `<codebase>-<number>`, where the codebase is Buildbot's
-    short name of the repository, for example `2392-buildscripts-190` (pull
-    request 190 of flipperone-linux-build-scripts);
-  - a build started by hand, `<person>-<reason>`, for example
-    `2408-y-smirnov-force-build-for-updater-test`;
-  - `bundle-nightly`, a build triggered by the nightly update bundle.
+- **No label**: a regular build, made every night from the default branch of
+  every source repository.
+- **With a label**: a build started by hand, `<person>-<reason>`. It may use
+  other branches.
 
 **`latest` means the newest build without a label.** To use a labelled build,
-give its full ID: `./scripts/setup.sh 2410-test-falcon`.
+give its full ID, as `./scripts/01-list-builds.sh` prints it:
+`./scripts/setup.sh <number>-<label>`.
 
 Note that `/etc/os-release` inside the image has another number, for example
-`BUILD_ID=1243`: the number of the root file system build that the disk
+`BUILD_ID=1643`: the number of the root file system build that the disk
 image was assembled from. Several disk image builds can share one root file
 system build.
 
@@ -180,14 +173,14 @@ each of 10 targets.
 `02-download.sh` takes the first variant of `IMAGE_VARIANTS` that exists:
 `nobootloader`, then `sige5`. It never takes a `debian-4096` image.
 
-Example, the build tested last (2407):
+Example, the build tested last (2530):
 
 ```text
-https://dl-linux-images.flipp.dev/full-img/2407/
-    debian-512-nobootloader-2407.img.zst   1.9 GiB  <- used
-    debian-512-nobootloader-2407.img.bmap
-    debian-512-sige5-2407.img.zst          1.9 GiB  <- fallback
-    debian-512-sige5-2407.img.bmap
+https://dl-linux-images.flipp.dev/full-img/2530/
+    debian-512-nobootloader-2530.img.zst   2.0 GiB  <- used
+    debian-512-nobootloader-2530.img.bmap
+    debian-512-sige5-2530.img.zst          2.0 GiB  <- fallback
+    debian-512-sige5-2530.img.bmap
     ... (evb, flipper-one, generic, nanopi-m5, nanopi-r76s, omni3576, roc-pc, rock-4d)
 ```
 
@@ -198,7 +191,7 @@ The decompressed image is a 6 GiB disk with three GPT partitions: `loader`
 ### By hand
 
 ```sh
-ID=2407
+ID=2530
 URL=https://dl-linux-images.flipp.dev/full-img/$ID
 
 # The file list, with the SHA-256 of each file.
@@ -210,7 +203,7 @@ curl -f -C - -O "$URL/debian-512-nobootloader-$ID.img.zst"
 sha256sum debian-512-nobootloader-$ID.img.zst
 
 # Decompress. --sparse is important: without it, zstd 1.5 writes all the
-# zeros and the image takes 6 GiB on disk instead of about 3.2 GB.
+# zeros and the image takes 6 GiB on disk instead of about 3.5 GB.
 zstd --decompress --sparse debian-512-nobootloader-$ID.img.zst -o image.img
 ```
 
@@ -226,50 +219,53 @@ up last: the one `03` to `06` use when you give no build ID (`setup.sh` and
 `02-download.sh` default to `latest`). Running `setup.sh` again on a build
 that is already prepared only checks it and makes it `work/current`.
 
-To go back to an older build: `./scripts/05-run.sh 2405`. To free space:
-`rm -rf work/2405`.
+To go back to an older build: `./scripts/05-run.sh 2529`. To free space:
+`rm -rf work/2529`.
 
 To start again from a fresh VM disk of a build (everything changed inside
-the VM is lost): `./scripts/04-create-disk.sh --force 2407`.
+the VM is lost): `./scripts/04-create-disk.sh --force 2530`.
 
 ## Profiles
 
 Flipper OS comes with several *profiles*: complete systems that share the same
-btrfs file system, each in its own subvolume (`@Minimal`, `@Router`...).
+btrfs file system, each in its own subvolume (`@Basic`, `@Router`...).
 `/home`, `/var/log`, `/var/cache` and `/boot` are shared by all profiles.
 
 | Profile | Under QEMU | Notes |
 |---|---|---|
-| `Minimal` | Works | The reference, booted by default. FlipCTL, SSH, network, NTP. Smoke test passes. |
-| `No-Graphics` | Works | Minimal with the video hardware disabled by a device-tree overlay, which QEMU ignores: same as Minimal here. Smoke test passes. |
+| `Basic` | Works | The reference, booted by default. FlipCTL, SSH, network, NTP. Smoke test passes. |
 | `Router` | Boots, no network | Its network setup only uses the board's Ethernet ports and Wi-Fi, so the VM's network card gets no address: FlipCTL and SSH cannot be reached, and the smoke test fails. Use the console, see [Router has no network](#router-has-no-network). |
-| `Desktop` | Boots, nothing to see | KDE Plasma, Chromium, mpv. The session starts, but there is no display under QEMU (see [limitations](#desktop-and-tv-media-box-show-nothing)). FlipCTL and SSH work; smoke test passes. |
+| `Desktop-Computer` | Boots, nothing to see | KDE Plasma, Chromium, mpv. The session never starts: there is no display under QEMU (see [limitations](#desktop-computer-and-tv-media-box-show-nothing)). FlipCTL and SSH work; smoke test passes. |
 | `TV-Media-Box` | Boots, nothing to see | Kodi and HDMI-CEC. Kodi waits forever for a screen; FlipCTL and SSH work; smoke test passes. |
 
-On real hardware a fresh image boots `Desktop`; here `PROFILE` decides, and
-it is `Minimal` by default. To boot another profile:
+Builds up to 2517 (December 2026) use other names: `Minimal` for `Basic` and
+`Desktop` for `Desktop-Computer`. They also have a fifth profile,
+`No-Graphics`.
+
+On real hardware a fresh image boots `Basic`; here `PROFILE` decides, and
+it is `Basic` by default too. To boot another profile:
 
 ```sh
-PROFILE=No-Graphics ./scripts/05-run.sh      # or: ./scripts/05-run.sh --profile No-Graphics
-PROFILE=No-Graphics ./scripts/06-smoke-test.sh
+PROFILE=TV-Media-Box ./scripts/05-run.sh     # or: ./scripts/05-run.sh --profile TV-Media-Box
+PROFILE=TV-Media-Box ./scripts/06-smoke-test.sh
 ```
 
 `03-extract-boot.sh` prints the profiles found in the image, and
 `work/<BUILD_ID>/build-info.txt` lists them.
 
-FlipCTL's boot menu cannot switch profiles under QEMU (it even shows no
-profiles, [see why](#flipctls-boot-menu-shows-no-profiles)). Choose the
-profile on the command line instead.
+FlipCTL lists the profiles (Settings > System > OS Profiles) but cannot
+switch to another one under QEMU ([see why](#flipctl-cannot-switch-profiles)).
+Choose the profile on the command line instead.
 
-**A profile created inside the VM.** The profile tools of Flipper OS work in
-the VM. For example, to make a copy of Minimal and boot it:
+**A profile created inside the VM.** `create-profile` works in the VM. For
+example, to make a copy of Basic and boot it:
 
 ```sh
 # Inside the VM:
-sudo create-profile -y @Minimal @MyProfile
+sudo create-profile -y @Basic @MyProfile
 sudo poweroff
 
-# On the host: boot @MyProfile with the kernel of Minimal.
+# On the host: boot @MyProfile with the kernel of Basic.
 ROOT_SUBVOL=@MyProfile ./scripts/05-run.sh
 ```
 
@@ -291,7 +287,7 @@ an environment variable of the same name, for example
 | `BUILD_ID` | `latest` | Build prepared by `setup.sh` and `02-download.sh`: an ID, or `latest` (newest build without a label). |
 | `IMAGE_VARIANTS` | `nobootloader sige5` | Image variants to look for, in order of preference. |
 | `WORK_DIR` | `work` | Where downloads, kernels, VM disks and logs go. |
-| `PROFILE` | `Minimal` | Profile to boot. |
+| `PROFILE` | `Basic` | Profile to boot. |
 | `ROOT_SUBVOL` | (empty) | Boot this subvolume, for example `@MyProfile`, with the kernel of `PROFILE`. |
 | `MEMORY` | `4G` | Guest RAM. |
 | `CPUS` | `4` | Number of virtual CPUs. |
@@ -376,16 +372,16 @@ Flipper OS describes what to boot with [Boot Loader
 Specification](https://uapi-group.org/specifications/specs/boot_loader_specification/)
 entries, in `/boot/loader/entries/` of the btrfs file system: one entry per
 profile and per kernel, for example
-`600-flipperos-Minimal-7.3.0-rc7-gd66a9f4f3efa+3-0.conf`:
+`900-flipperos-Basic-7.4.0-g1a858c00c221+3-0.conf`:
 
 ```text
-title      Minimal 7.3.0-rc7-gd66a9f4
-version    7.3.0-rc7-gd66a9f4f3efa
-sort-key   debian-1400-Minimal-0
-options    root=UUID=5cf1bcd6-... console=tty1 console=ttyS0,1500000n8 console=ttyS4,1500000n8 fbcon=map:1 rootflags=subvol=@Minimal
-linux      /@Minimal/usr/lib/modules/7.3.0-rc7-gd66a9f4f3efa/vmlinuz
-devicetreedir /@Minimal/usr/lib/linux-image-7.3.0-rc7-gd66a9f4f3efa
-initrd     /@Minimal/usr/lib/modules/7.3.0-rc7-gd66a9f4f3efa/initrd
+title      Basic 7.4.0-g1a858c00c221
+version    7.4.0-g1a858c00c221
+sort-key   debian-0100-Basic-0
+options    root=UUID=08d54459-... console=tty1 console=ttyS0,1500000n8 console=ttyS4,1500000n8 fbcon=map:1 rootflags=subvol=@Basic
+linux      /@Basic/usr/lib/modules/7.4.0-g1a858c00c221/vmlinuz
+devicetreedir /@Basic/usr/lib/linux-image-7.4.0-g1a858c00c221
+initrd     /@Basic/usr/lib/modules/7.4.0-g1a858c00c221/initrd
 ```
 
 `03-extract-boot.sh` finds the root partition by its GPT type (root-arm64)
@@ -398,7 +394,7 @@ every entry:
 - it keeps the entries whose kernel configuration
   (`/@<Profile>/usr/lib/modules/<version>/config`) enables the virtio-mmio
   transport and the virtio block driver, and among them the newest kernel.
-  Each image ships two kernels: a mainline kernel (7.3 in build 2407) and
+  Each image ships two kernels: a mainline kernel (7.4 in build 2530) and
   Rockchip's 6.1 kernel, which has no virtio support (nor btrfs) and is
   always skipped;
 - it copies the kernel and the initrd, refusing any path that leads outside
@@ -468,7 +464,7 @@ only has the original profiles.
 Another VM, or another program, uses the port. Stop it. To run a second VM
 at the same time, it must be of another build (each build has one VM disk,
 which only one VM can use), on other ports:
-`FLIPCTL_PORT=8898 SSH_PORT=2223 ./scripts/05-run.sh 2405`.
+`FLIPCTL_PORT=8898 SSH_PORT=2223 ./scripts/05-run.sh 2529`.
 
 ### The mount fails, or sudo is refused
 
@@ -485,13 +481,13 @@ it another way, for example with udisks, which lets desktop users mount
 without a password, run the steps one by one instead of `setup.sh`:
 
 ```sh
-./scripts/02-download.sh 2407
-udisksctl loop-setup --read-only --file work/2407/image.img --offset 67108864 --size 6374293504
+./scripts/02-download.sh 2530
+udisksctl loop-setup --read-only --file work/2530/image.img --offset 67108864 --size 6374293504
 udisksctl mount --block-device /dev/loop0 --options ro
-ROOT_MOUNT=/run/media/$USER/flipperos ./scripts/03-extract-boot.sh 2407
+ROOT_MOUNT=/run/media/$USER/flipperos ./scripts/03-extract-boot.sh 2530
 udisksctl unmount --block-device /dev/loop0
 udisksctl loop-delete --block-device /dev/loop0
-./scripts/04-create-disk.sh 2407
+./scripts/04-create-disk.sh 2530
 ```
 
 `03-extract-boot.sh` prints the offset and size of the partition. Use the
@@ -514,18 +510,20 @@ of the same VM disk). More CPUs do not help: `CPUS=8` is not faster than the
 default 4. With QEMU 11, `CPU_MODEL=max` is faster (about 25 seconds), at the
 price of a CPU that differs more from the RK3576.
 
-### Desktop and TV-Media-Box show nothing
+### Desktop-Computer and TV-Media-Box show nothing
 
-These profiles start a graphical session, but the kernel has no driver for
-any display QEMU can emulate (no virtio GPU, no simple framebuffer), so there
-is nothing to show. They boot, and FlipCTL and SSH work.
+These profiles wait for a display before they start their graphical session,
+but the kernel has no driver for any display QEMU can emulate (no virtio GPU,
+no simple framebuffer), so there is nothing to show. They boot, and FlipCTL
+and SSH work.
 
 ### Kernel updates made inside the VM are not used
 
 QEMU boots the kernel extracted from the downloaded image, not the one in the
-VM disk. If you update the kernel inside the VM (with `apt` or
-`update-profile`), the guest keeps booting the old kernel, whose modules may
-then be missing. Prefer a new build: `./scripts/setup.sh latest`.
+VM disk. If you update the kernel inside the VM (with `apt`, `update-profile`
+or "Update Flipper OS" in FlipCTL), the guest keeps booting the old kernel,
+whose modules may then be missing. Prefer a new build:
+`./scripts/setup.sh latest`.
 
 ### The guest clock
 
@@ -540,7 +538,7 @@ wrong. `06-smoke-test.sh` reports it.
 
 Under QEMU these units fail, harmlessly:
 
-- `usb-ncm-msc-mtp-gadget.service`: there is no USB device controller;
+- `usb-ncm-mtp-acm-gadget.service`: there is no USB device controller;
 - `set-hostname-and-banner.service`: it names the machine after the serial
   number of the board (from the device tree or the RK3576 OTP memory) or,
   failing that, after `/etc/machine-id`. QEMU's machine has no such serial
@@ -570,14 +568,13 @@ NetworkManager saves this connection in the profile, so the next boots of the
 same VM disk have the network directly. The router services that need Wi-Fi
 or the second Ethernet port fail, as expected.
 
-### FlipCTL's boot menu shows no profiles
+### FlipCTL cannot switch profiles
 
-FlipCTL's boot menu says "(no profiles)": its service may only open SD, MMC
-and NVMe disks, not the virtio disk of the VM, so its profile tools cannot
-read the disk ("list-profiles answered nothing for /dev/vda3" in `dmesg`).
-Switching profiles from it could not work anyway: no bootloader reads its
-choice under QEMU. Choose the profile with `PROFILE=` instead. The profile
-tools themselves work over SSH, for example `sudo list-profiles`.
+FlipCTL lists the profiles under Settings > System > OS Profiles, but choosing
+another one fails with "Error: the running device tree names no board": QEMU's
+machine is not a board Flipper OS knows. Choose the profile with `PROFILE=`
+instead. Listing and creating profiles works over SSH (`sudo list-profiles`,
+`sudo create-profile`).
 
 ### The terminal is broken after QEMU crashed
 
@@ -587,7 +584,7 @@ If QEMU was killed, the terminal may stay in raw mode: type `reset`.
 
 The kernel limits what QEMU can offer. Rebuilding the mainline kernel with a
 few more options would give a serial console from the first instruction, a
-real-time clock, PCI devices, and a display for the Desktop profile. The
+real-time clock, PCI devices, and a display for Desktop-Computer. The
 [build scripts](https://github.com/flipperdevices/flipperone-linux-build-scripts)
 merge every fragment of `configs/linux/` into the kernel configuration, so a
 file such as `configs/linux/qemu.config` would do:
@@ -607,8 +604,8 @@ CONFIG_RTC_DRV_PL031=y
 ```
 
 With such a kernel, `console=ttyAMA0` shows the kernel messages from the very
-start, and `-device virtio-gpu-pci` with `-display gtk` would give the Desktop
-profile a screen. This has not been tried: it is a lead, not a recipe.
+start, and `-device virtio-gpu-pci` with `-display gtk` would give
+Desktop-Computer a screen. This has not been tried: it is a lead, not a recipe.
 
 ## Links and credits
 
@@ -618,7 +615,7 @@ profile a screen. This has not been tried: it is a lead, not a recipe.
   [build system](https://docs.flipper.net/one/cpu-software/build-system).
 - Source code by Flipper Devices:
   [image build scripts](https://github.com/flipperdevices/flipperone-linux-build-scripts),
-  [FlipCTL](https://github.com/flipperdevices/flipctl-slint),
+  [FlipCTL](https://github.com/flipperdevices/flipctl),
   [profile tools](https://github.com/flipperdevices/flipperos-btrfs-tools),
   [kernel](https://github.com/flipperdevices/flipper-linux-kernel).
 - Builds: <https://dl-linux-images.flipp.dev/full-img/> and

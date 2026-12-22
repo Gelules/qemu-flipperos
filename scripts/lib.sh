@@ -248,7 +248,7 @@ guest_cmdline() {
     cmdline=$(cat "$1/cmdline") || return 1
 
     # Boot another subvolume with this kernel, for example a profile created
-    # inside the VM: in "rootflags=subvol=@Minimal", "subvol=@Minimal" is
+    # inside the VM: in "rootflags=subvol=@Basic", "subvol=@Basic" is
     # replaced by "subvol=$ROOT_SUBVOL".
     if [ -n "$ROOT_SUBVOL" ]; then
         subvol=$(echo "$cmdline" | grep --only-matching 'subvol=[^ ,]*')

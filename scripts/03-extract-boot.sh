@@ -178,7 +178,7 @@ mnt_real=$(readlink --canonicalize-existing "$mnt") || die "cannot resolve $mnt"
 
 # The btrfs default subvolume is the top level, so the mount shows the boot
 # subvolume ("boot", mounted on /boot by every profile) and the profiles
-# (@Minimal, @Desktop...) side by side.
+# (@Basic, @Router...) side by side.
 entries_dir="$mnt/boot/loader/entries"
 if ! ls "$entries_dir"/*.conf >/dev/null 2>&1; then
     die "no boot entry in $entries_dir"
@@ -205,7 +205,7 @@ for entry in "$entries_dir"/*.conf; do
     linux=$(entry_value linux "$entry")
     initrd=$(entry_value initrd "$entry")
 
-    # The profile is the root subvolume: "subvol=@Minimal" gives "Minimal".
+    # The profile is the root subvolume: "subvol=@Basic" gives "Basic".
     subvol=$(echo "$options" | grep --only-matching 'subvol=[^ ,]*' | head --lines=1)
     subvol=${subvol#subvol=}
     subvol=${subvol#/}
@@ -278,7 +278,7 @@ while read -r profile version entry; do
     info "$profile: kernel $version"
 
     # Copy the kernel and the initrd. Paths in BLS entries are relative to
-    # the btrfs top level, for example /@Minimal/usr/lib/modules/<ver>/vmlinuz.
+    # the btrfs top level, for example /@Basic/usr/lib/modules/<ver>/vmlinuz.
     mkdir --parents "$out" || die "cannot create $out"
     copy_out "$mnt$linux" "$out/vmlinuz" || die "cannot copy $linux"
     copy_out "$mnt$initrd" "$out/initrd" || die "cannot copy $initrd"
